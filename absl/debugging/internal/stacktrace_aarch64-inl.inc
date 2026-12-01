@@ -112,7 +112,15 @@ static void **NextStackFrame(void **old_frame_pointer, const void *uc,
 #if defined(__linux__)
   if (WITH_CONTEXT && uc != nullptr) {
     // Check to see if next frame's return address is __kernel_rt_sigreturn.
-    if (old_frame_pointer[1] == GetKernelRtSigreturnAddress()) {
+    // Strip pointer metadata (e.g. PAC-RET signature bits) before comparing
+    // against the unsigned VDSO address.
+    const unsigned char *const sigreturn_address =
+        GetKernelRtSigreturnAddress();
+    const unsigned char *const return_address =
+        reinterpret_cast<const unsigned char *>(
+            absl::debugging_internal::StripPointerMetadata(
+                old_frame_pointer[1]));
+    if (sigreturn_address != nullptr && return_address == sigreturn_address) {
       const ucontext_t *ucv = static_cast<const ucontext_t *>(uc);
       // old_frame_pointer[0] is not suitable for unwinding, look at
       // ucontext to discover frame pointer before signal.
